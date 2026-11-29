@@ -1,0 +1,16 @@
+services:
+  php:
+    volumes:
+      - ./:/var/www/html
+    environment:
+      DB_HOST: db
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_NAME: ${APP_NAME}
+      APP_VERSION: ${APP_VERSION}
+      APP_USER: ${APP_USER}
+      DEBUG_MODE: ${DEBUG_MODE:-0}
+    depends_on:
+      db:
+        condition: service_healthy

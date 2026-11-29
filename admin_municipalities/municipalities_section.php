@@ -1,6 +1,6 @@
 <?php
 
-function municipalities_row($r, $section)
+function municipalities_row(array $r, Section $section): array
 {
   global $db;
 
@@ -38,7 +38,8 @@ $section->addCol('', 8, 'owners_link', 'html', false);
 
 $section->addFilter('district', 'Okres', 'select', "district = '{value}'", $districts);
 $section->addFilter('region', 'Kraj', 'select', "region = '{value}'", $regions);
-$section->setSearch(array('name', 'code'), get_param('search'));
+$search = get_param('search', '');
+$section->setSearch(array('name', 'code'), is_string($search) ? $search : '');
 
 $section->setSortBy('name', 'asc');
 $section->setRowShowFunction('municipalities_row');

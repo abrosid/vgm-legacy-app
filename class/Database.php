@@ -2,23 +2,28 @@
 
 class QueryResult
 {
-  function __construct($stmt)
+  public PDOStatement $stmt;
+  public int $num_rows;
+
+  public function __construct(PDOStatement $stmt)
   {
     $this->stmt = $stmt;
     $this->num_rows = $stmt->rowCount();
   }
 
-  function fetch_assoc()
+  /** @return array<string, mixed>|false */
+  public function fetch_assoc(): array|false
   {
     return $this->stmt->fetch(PDO::FETCH_ASSOC);
   }
 
-  function fetch_row()
+  /** @return list<mixed>|false */
+  public function fetch_row(): array|false
   {
     return $this->stmt->fetch(PDO::FETCH_NUM);
   }
 
-  function fetch_all()
+  public function fetch_all(): array
   {
     return $this->stmt->fetchAll(PDO::FETCH_ASSOC);
   }
@@ -26,16 +31,20 @@ class QueryResult
 
 class Database
 {
-  var $pdo;
-  var $bind_params = array();
-  var $query_count = 0;
+  public ?PDO $pdo = null;
+  public array $bind_params = array();
+  public int $query_count = 0;
+  public bool $connected = false;
+  public ?string $sql = null;
+  public string|false|null $last_id = null;
+  public int $affected_rows = 0;
+  public ?string $last_error = null;
 
-  function connect()
+  public function connect(): bool
   {
     $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-
     $options = array(
-      PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_czech_ci, SESSION sql_mode = ''",
+      Pdo\Mysql::ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_czech_ci, SESSION sql_mode = ''",
       PDO::ATTR_EMULATE_PREPARES => true,
       PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     );
@@ -55,12 +64,12 @@ class Database
     return true;
   }
 
-  function isConnected()
+  public function isConnected(): bool
   {
     return $this->connected;
   }
 
-  function bindParam($id, $val)
+  public function bindParam(string $id, mixed $val): string
   {
     $orig_id = $id;
     $i = 2;
@@ -76,19 +85,19 @@ class Database
     return $id;
   }
 
-  function bindParams($arr)
+  /** @param array<string, mixed> $arr */
+  public function bindParams(array $arr): bool
   {
-    if (!is_array($arr)) return false;
     foreach ($arr as $key => $val) $this->bindParam($key, $val);
     return true;
   }
 
-  function unbindParams()
+  public function unbindParams(): void
   {
     $this->bind_params = array();
   }
 
-  function query($sql)
+  public function query(string $sql): QueryResult|false
   {
     $this->sql = $sql;
     $this->query_count++;
@@ -127,7 +136,7 @@ class Database
     return new QueryResult($stmt);
   }
 
-  function error($sql, $info)
+  public function error(string $sql, array $info): void
   {
     $this->last_error = $info[2];
     app_log('sql_error.log', $info[2] . ' | ' . preg_replace('/\s+/', ' ', $sql));
@@ -138,7 +147,8 @@ class Database
     }
   }
 
-  function queryResult($sql)
+  /** @return list<array<string, mixed>> */
+  public function queryResult(string $sql): array
   {
     $result = array();
     $res = $this->query($sql);
@@ -151,7 +161,8 @@ class Database
     return $result;
   }
 
-  function queryOneResult($sql)
+  /** @return array<string, mixed>|null */
+  public function queryOneResult(string $sql): ?array
   {
     $res = $this->query($sql);
     if (!$res) return null;
@@ -162,29 +173,30 @@ class Database
     return $r;
   }
 
-  function queryValue($sql)
+  public function queryValue(string $sql): mixed
   {
     $r = $this->queryOneResult($sql);
     if (!$r) return null;
-    return reset($r);
+    return array_first($r);
   }
 
-  function getById($id, $table, $id_name = 'id')
+  public function getById(int|string $id, string $table, string $id_name = 'id'): ?array
   {
     $bind = $this->bindParam($id_name, intval($id));
     return $this->queryOneResult("select * from " . $table . " where " . $id_name . " = :" . $bind . " limit 1");
   }
 
-  function getCount($table, $where = array(), $join = '')
+  public function getCount(string $table, array $where = array(), string $join = ''): int
   {
     $sql = "select count(*) as pocet from " . $table . " " . $join . " " . $this->getWhere($where);
     $r = $this->queryOneResult($sql);
-    return $r['pocet'];
+    return (int)($r['pocet'] ?? 0);
   }
 
-  function getWhere($where, $show_where = true, $operator = 'and')
+  /** @param array<int, string> $where */
+  public function getWhere(array $where, bool $show_where = true, string $operator = 'and'): string
   {
-    if (!is_array($where) || !count($where)) return '';
+    if (!count($where)) return '';
 
     $exit = $show_where ? ' where' : ' and';
     $operators = array('<>', '!=', '>=', '<=', '=', '<', '>');
@@ -223,22 +235,26 @@ class Database
     return $exit;
   }
 
-  static function escape($val)
+  public static function escape(mixed $val): array|string
   {
     return db_escape($val);
   }
 
-  function prepareData($data)
+  /** @param array<string, mixed> $data
+   *  @return array<string, string>
+   */
+  public function prepareData(array $data): array
   {
     $prepared = array();
     foreach ($data as $column => $value)
     {
-      $prepared[$column] = "'" . $this->escape(trim($value)) . "'";
+      $prepared[$column] = "'" . $this->escape(trim((string)$value)) . "'";
     }
     return $prepared;
   }
 
-  function insert($data, $table)
+  /** @param array<string, mixed> $data */
+  public function insert(array $data, string $table): string|false
   {
     $cols = array();
     $values = array();
@@ -255,7 +271,8 @@ class Database
     return $this->last_id;
   }
 
-  function update($data, $table, $id_name)
+  /** @param array<string, mixed> $data */
+  public function update(array $data, string $table, string $id_name): QueryResult|false
   {
     $set = array();
     foreach ($data as $key => $val)
@@ -269,22 +286,22 @@ class Database
     return $this->query("update " . $table . " set " . implode(', ', $set) . " where `" . $id_name . "` = :" . $bind);
   }
 
-  function delete($table, $id_name, $id)
+  public function delete(string $table, string $id_name, int|string $id): QueryResult|false
   {
     return $this->query("delete from " . $table . " where " . $id_name . " = " . $id . " limit 1");
   }
 
-  function getId()
+  public function getId(): string|false|null
   {
     return $this->last_id;
   }
 
-  function getAffectedRows()
+  public function getAffectedRows(): int
   {
     return $this->affected_rows;
   }
 
-  function getLastError()
+  public function getLastError(): ?string
   {
     return $this->last_error;
   }

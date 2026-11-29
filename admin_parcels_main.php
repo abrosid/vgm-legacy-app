@@ -2,7 +2,7 @@
 
 $page_title = 'Parcely';
 
-function parcels_row($r, $section)
+function parcels_row(array $r, Section $section): array
 {
   global $db;
 
@@ -22,7 +22,7 @@ function parcels_row($r, $section)
 
   $r['owners_html'] = count($links) ? implode('<br>', $links) : '<span class="muted">bez vlastníka</span>';
   $r['lv'] = implode(', ', $lv);
-  $r['land_type'] = mb_ucFirst($r['land_type']);
+  $r['land_type'] = app_mb_ucfirst($r['land_type']);
   $r['parcel'] = $r['parcel_number'];
 
   return $r;
@@ -32,7 +32,7 @@ $land_types = array();
 $res = $db->query("select distinct land_type from parcels order by land_type");
 while ($r = $res->fetch_assoc())
 {
-  $land_types[$r['land_type']] = mb_ucFirst($r['land_type']);
+  $land_types[$r['land_type']] = app_mb_ucfirst($r['land_type']);
 }
 
 $section = new Section('parcels');
@@ -54,7 +54,8 @@ $section->addCol('Vlastníci', 25, 'owners_html', 'html', false);
 
 $section->addFilter('municipality', 'Obec', 'autocomplete', "m.name like '%{value}%'");
 $section->addFilter('land_type', 'Druh', 'select', "p.land_type = '{value}'", $land_types);
-$section->setSearch(array('p.parcel_number', 'p.cadastral_code'), get_param('search'));
+$search = get_param('search', '');
+$section->setSearch(array('p.parcel_number', 'p.cadastral_code'), is_string($search) ? $search : '');
 
 $section->setSortBy('p.id', 'asc');
 $section->setRowShowFunction('parcels_row');
