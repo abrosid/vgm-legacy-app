@@ -1,6 +1,9 @@
 <?php
 
-function db_escape(mixed $val): array|string
+/** @param mixed $val
+ *  @return array|string
+ */
+function db_escape($val)
 {
   if (is_array($val))
   {
@@ -11,24 +14,31 @@ function db_escape(mixed $val): array|string
   return addslashes((string)$val);
 }
 
-function h(mixed $s): string
+/** @param mixed $s */
+function h($s): string
 {
   return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
 
-function get_param(string $name, mixed $default = null): mixed
+/** @param mixed $default
+ *  @return mixed
+ */
+function get_param(string $name, $default = null)
 {
   if (isset($_GET[$name])) return $_GET[$name];
   return $default;
 }
 
-function post_param(string $name, mixed $default = null): mixed
+/** @param mixed $default
+ *  @return mixed
+ */
+function post_param(string $name, $default = null)
 {
   if (isset($_POST[$name])) return $_POST[$name];
   return $default;
 }
 
-function redirect(string $url): never
+function redirect(string $url): void
 {
   header('Location: ' . $url);
   exit;
@@ -46,7 +56,10 @@ function url(array $params = array(), bool $keep_current = false): string
   return 'index.php?' . h(http_build_query($query));
 }
 
-function str_match(string $pattern, mixed $subject, int $group = 0): string|false
+/** @param mixed $subject
+ *  @return string|false
+ */
+function str_match(string $pattern, $subject, int $group = 0)
 {
   if (!preg_match($pattern, (string)$subject, $m)) return false;
   return isset($m[$group]) ? $m[$group] : false;
@@ -79,14 +92,18 @@ function format_datetime(?string $date, string $empty = '–'): string
   return date('j. n. Y H:i', strtotime($date));
 }
 
-function format_area(int|float|string|null $m2): string
+/** @param int|float|string|null $m2 */
+function format_area($m2): string
 {
   $m2 = (float)($m2 ?? 0);
   if ($m2 >= 10000) return number_format($m2 / 10000, 2, ',', ' ') . ' ha';
   return number_format($m2, 0, ',', ' ') . ' m²';
 }
 
-function format_share(int|string $num, int|string $den): string
+/** @param int|string $num
+ *  @param int|string $den
+ */
+function format_share($num, $den): string
 {
   if ($num == $den) return 'celý';
   return $num . '/' . $den;
@@ -124,7 +141,8 @@ function owner_name(array $r): string
   return trim(($r['title'] ?? '') . ' ' . ($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
 }
 
-function get_municipality_name(int|string $id): ?string
+/** @param int|string $id */
+function get_municipality_name($id): ?string
 {
   global $db;
 
@@ -132,7 +150,8 @@ function get_municipality_name(int|string $id): ?string
   return $r['name'] ?? null;
 }
 
-function owner_parcel_count(int|string $owner_id): int
+/** @param int|string $owner_id */
+function owner_parcel_count($owner_id): int
 {
   global $db;
 
@@ -140,8 +159,10 @@ function owner_parcel_count(int|string $owner_id): int
   return $r ? (int)$r['cnt'] : 0;
 }
 
-/** @return array{cnt: int, area: int|float} */
-function owner_parcels_in_municipality(int|string $owner_id, string $municipality): array
+/** @param int|string $owner_id
+ *  @return array{cnt: int, area: int|float}
+ */
+function owner_parcels_in_municipality($owner_id, string $municipality): array
 {
   $result = array('cnt' => 0, 'area' => 0);
 
@@ -158,8 +179,10 @@ function owner_parcels_in_municipality(int|string $owner_id, string $municipalit
   return $result;
 }
 
-/** @return list<array<string, mixed>> */
-function owner_parcels(int|string $owner_id): array
+/** @param int|string $owner_id
+ *  @return list<array<string, mixed>>
+ */
+function owner_parcels($owner_id): array
 {
   global $db;
 
@@ -220,7 +243,8 @@ function flash_show(): string
   return $html;
 }
 
-function select_options(array $options, mixed $selected = null): string
+/** @param mixed $selected */
+function select_options(array $options, $selected = null): string
 {
   $html = '';
   foreach ($options as $key => $title)

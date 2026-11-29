@@ -14,7 +14,8 @@ class Section
   public string $item_name = 'záznamů';
   public int $limit;
   public array $select_items = array();
-  public mixed $row_function = null;
+  /** @var callable|null */
+  public $row_function = null;
   public string $detail_url = '';
   public string $export_url = '';
   public string $search_value = '';
@@ -24,7 +25,7 @@ class Section
   public string $default_sort_dir = 'asc';
   public int $page = 1;
   public int $total = 0;
-  public int|float $pages = 0;
+  public float $pages = 0;
 
   public function __construct(?string $name = null)
   {
@@ -62,7 +63,7 @@ class Section
   /*
   *   SLOUPCE
   */
-  public function addCol(string $title, int|float $width = 0, string $sort = '', string $type = 'string', bool $sortable = true): void
+  public function addCol(string $title, float $width = 0, string $sort = '', string $type = 'string', bool $sortable = true): void
   {
     $col = array();
     $col['title'] = $title;
@@ -188,7 +189,8 @@ class Section
     return (int)$r['pocet'];
   }
 
-  public function getRows(bool $use_paging = true): array|false
+  /** @return array|false */
+  public function getRows(bool $use_paging = true)
   {
     $sql = "select " . $this->getSelect() . "
       from " . $this->table . "
@@ -343,15 +345,23 @@ class Section
 
     $val = isset($r[$field]) ? $r[$field] : null;
 
-	  return match ($col['type']) {
-		  'html' => (string)$val,
-		  'date' => format_date($val),
-		  'datetime' => format_datetime($val),
-		  'int' => number_format((float)$val, 0, ',', ' '),
-		  'area' => format_area($val),
-		  'link' => '<a href="' . $this->detail_url . $r[$this->table_id] . '">' . h($val) . '</a>',
-		  default => h($val),
-	  };
+    switch ($col['type'])
+    {
+      case 'html':
+        return (string)$val;
+      case 'date':
+        return format_date($val);
+      case 'datetime':
+        return format_datetime($val);
+      case 'int':
+        return number_format((float)$val, 0, ',', ' ');
+      case 'area':
+        return format_area($val);
+      case 'link':
+        return '<a href="' . $this->detail_url . $r[$this->table_id] . '">' . h($val) . '</a>';
+      default:
+        return h($val);
+    }
   }
 
   public function showPagination(): string
