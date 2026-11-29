@@ -8,6 +8,7 @@ class Section
   public array $cols = array();
   public array $filters = array();
   public array $search_items = array();
+  public bool $search_fulltext = false;
   public array $sql_where = array();
   public array $sql_join = array();
   public Database $db;
@@ -111,6 +112,14 @@ class Section
   {
     $this->search_items = $items;
     $this->search_value = trim((string)$value);
+    $this->search_fulltext = false;
+  }
+
+  public function setFulltextSearch(array $items, ?string $value): void
+  {
+    $this->search_items = $items;
+    $this->search_value = trim((string)$value);
+    $this->search_fulltext = true;
   }
 
   public function setSortBy(string $sort, string $dir = 'asc'): void
@@ -134,12 +143,55 @@ class Section
 
     if ($this->search_value != '' && count($this->search_items))
     {
-      $parts = array();
-      foreach ($this->search_items as $item)
+      if ($this->search_fulltext)
       {
-        $parts[] = $item . " like '%" . $this->search_value . "%'";
+        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $this->search_value, -1, PREG_SPLIT_NO_EMPTY);
+        $conditions = array();
+        $fulltext_tokens = array();
+
+        if ($tokens === false || !count($tokens))
+        {
+          $where[] = '0 = 1';
+        }
+        else
+        {
+          foreach ($tokens as $token)
+          {
+            if (mb_strlen($token, 'UTF-8') >= 3)
+            {
+              $fulltext_tokens[] = '+' . $token . '*';
+            }
+            else
+            {
+              $bind = $this->db->bindParam('search_short', '%' . $token . '%');
+              $short_parts = array();
+              foreach ($this->search_items as $item)
+              {
+                $short_parts[] = $item . ' like :' . $bind;
+              }
+              $conditions[] = '(' . implode(' or ', $short_parts) . ')';
+            }
+          }
+        }
+
+        if (count($fulltext_tokens))
+        {
+          $fields = implode(', ', $this->search_items);
+          $bind = $this->db->bindParam('search_fulltext', implode(' ', $fulltext_tokens));
+          $conditions[] = 'match (' . $fields . ') against (:' . $bind . ' in boolean mode)';
+        }
+
+        if (count($conditions)) $where[] = '(' . implode(' and ', $conditions) . ')';
       }
-      $where[] = '(' . implode(' or ', $parts) . ')';
+      else
+      {
+        $parts = array();
+        foreach ($this->search_items as $item)
+        {
+          $parts[] = $item . " like '%" . $this->search_value . "%'";
+        }
+        $where[] = '(' . implode(' or ', $parts) . ')';
+      }
     }
 
     return $where;

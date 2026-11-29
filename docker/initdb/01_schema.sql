@@ -7,7 +7,9 @@ CREATE TABLE municipalities (
   name VARCHAR(120) NOT NULL DEFAULT '',
   district VARCHAR(80) NOT NULL DEFAULT '',
   region VARCHAR(80) NOT NULL DEFAULT '',
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  UNIQUE KEY `municipalities_code_UK` (`code`),
+  KEY `municipalities_name_IDX` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci;
 
 CREATE TABLE owners (
@@ -28,7 +30,13 @@ CREATE TABLE owners (
   duedate DATE NOT NULL DEFAULT '0000-00-00',
   note TEXT NULL,
   created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  KEY idx_owners_type (type),
+  KEY idx_owners_ico (ico),
+  KEY idx_owners_municipality (municipality_id),
+  KEY idx_owners_last_name (last_name),
+  KEY idx_owners_duedate (duedate),
+  FULLTEXT KEY ft_owners_first_last_name (first_name, last_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci;
 
 CREATE TABLE parcels (
@@ -52,7 +60,8 @@ CREATE TABLE ownerships (
   lv_number INT UNSIGNED NULL,
   created_at DATETIME NULL,
   PRIMARY KEY (id),
-  KEY idx_ownerships_parcel (parcel_id)
+  KEY idx_ownerships_parcel (parcel_id),
+  KEY idx_ownerships_owner (owner_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci;
 
 CREATE TABLE owner_notes (
