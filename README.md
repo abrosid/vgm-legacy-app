@@ -8,6 +8,10 @@ Všechna data jsou syntetická, generují se při prvním startu databáze.
 
 Vytvořte soubor `.env` podle `.env.example`. Můžete změnit porty, název databáze a přihlašovací údaje, ale není to nutné.
 
+```bash
+cp .env.example .env
+```
+
 Potřebujete Docker (Docker Desktop) a volné porty 8074, 8085 a 33061.
 
 ```bash
@@ -21,6 +25,13 @@ První spuštění trvá déle: stáhnou se image, sestaví se PHP kontejnery a 
 | Aplikace na PHP 7.4 | http://localhost:8074 |
 | Aplikace na PHP 8.5 | http://localhost:8085 |
 | MariaDB | `localhost:33061`, databáze `legacy_crm`, uživatel `crm` / heslo `crm` |
+
+Pro instalace dev dependencies:
+
+```bash
+docker compose exec php74 composer install
+docker compose exec php85 composer install
+```
 
 Obě PHP služby používají stejný kód (adresář projektu je do kontejnerů připojený), takže úpravy se projeví bez restartu.
 
