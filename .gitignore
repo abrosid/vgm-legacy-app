@@ -5,3 +5,5 @@ reports/*
 .idea/
 .vscode/
 *.log
+/.env
+/vendor/

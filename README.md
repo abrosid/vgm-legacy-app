@@ -6,10 +6,12 @@ Všechna data jsou syntetická, generují se při prvním startu databáze.
 
 ## Spuštění
 
+Vytvořte soubor `.env` podle `.env.example`. Můžete změnit porty, název databáze a přihlašovací údaje, ale není to nutné.
+
 Potřebujete Docker (Docker Desktop) a volné porty 8074, 8085 a 33061.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
 První spuštění trvá déle: stáhnou se image, sestaví se PHP kontejnery a databáze si vygeneruje testovací data (6 250 obcí, 500 000 vlastníků, 800 000 parcel, 1 200 000 vlastnických vztahů). Příkaz počká, až bude databáze připravená. Samotné generování dat trvá podle stroje zhruba 0,5 až 2 minuty, stažení a sestavení image při prvním startu několik minut navíc.
@@ -43,3 +45,9 @@ Zastavení: `docker compose down`. Smazání včetně databáze: `docker compose
 - `cron/nightly_report.php` – noční report
 - `plugin/minify/` – přibalená knihovna třetí strany pro minifikaci CSS a JS
 - `docker/` – Dockerfile pro PHP 7.4 a 8.5, schéma a generátor dat
+
+## Changelog
+see [CHANGELOG.md](CHANGELOG.md) for details.
+
+## TODOS
+see [TODO.md](TODO.md) for details.

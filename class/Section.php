@@ -2,16 +2,33 @@
 
 class Section
 {
-  public $name;
-  public $table;
-  public $table_id = 'id';
-  public $cols = array();
-  public $filters = array();
-  public $search_items = array();
-  public $sql_where = array();
-  public $sql_join = array();
+  public ?string $name = null;
+  public string $table;
+  public string $table_id = 'id';
+  public array $cols = array();
+  public array $filters = array();
+  public array $search_items = array();
+  public bool $search_fulltext = false;
+  public array $sql_where = array();
+  public array $sql_join = array();
+  public Database $db;
+  public string $item_name = 'záznamů';
+  public int $limit;
+  public array $select_items = array();
+  /** @var callable|null */
+  public $row_function = null;
+  public string $detail_url = '';
+  public string $export_url = '';
+  public string $search_value = '';
+  public string $sort = '';
+  public string $sort_dir = 'asc';
+  public string $default_sort = '';
+  public string $default_sort_dir = 'asc';
+  public int $page = 1;
+  public int $total = 0;
+  public float $pages = 0;
 
-  function __construct($name = null)
+  public function __construct(?string $name = null)
   {
     global $db;
 
@@ -33,33 +50,33 @@ class Section
     if ($this->page < 1) $this->page = 1;
   }
 
-  function setItemName($name) { $this->item_name = $name; }
-  function setTable($table) { $this->table = $table; }
-  function setTableId($id) { $this->table_id = $id; }
-  function setLimit($limit) { $this->limit = $limit; }
-  function setDetailUrl($url) { $this->detail_url = $url; }
-  function setExportUrl($url) { $this->export_url = $url; }
-  function addSelect($item) { $this->select_items[] = $item; }
-  function addJoin($sql) { $this->sql_join[] = $sql; }
-  function addSQLWhereString($sql) { $this->sql_where[] = $sql; }
-  function setRowShowFunction($fn) { $this->row_function = $fn; }
+  public function setItemName(string $name): void { $this->item_name = $name; }
+  public function setTable(string $table): void { $this->table = $table; }
+  public function setTableId(string $id): void { $this->table_id = $id; }
+  public function setLimit(int $limit): void { $this->limit = $limit; }
+  public function setDetailUrl(string $url): void { $this->detail_url = $url; }
+  public function setExportUrl(string $url): void { $this->export_url = $url; }
+  public function addSelect(string $item): void { $this->select_items[] = $item; }
+  public function addJoin(string $sql): void { $this->sql_join[] = $sql; }
+  public function addSQLWhereString(string $sql): void { $this->sql_where[] = $sql; }
+  public function setRowShowFunction(callable $fn): void { $this->row_function = $fn; }
 
   /*
   *   SLOUPCE
   */
-  function addCol($title, $width = 0, $sort = '', $type = 'string', $sortable = true)
+  public function addCol(string $title, float $width = 0, string $sort = '', string $type = 'string', bool $sortable = true): void
   {
     $col = array();
     $col['title'] = $title;
     $col['width'] = $width;
     $col['sort'] = $sort;
     $col['type'] = $type;
-    $col['sortable'] = (boolean)$sortable;
+    $col['sortable'] = (bool)$sortable;
 
     $this->cols[$sort] = $col;
   }
 
-  function removeCol($sort)
+  public function removeCol(string $sort): void
   {
     unset($this->cols[$sort]);
   }
@@ -67,7 +84,7 @@ class Section
   /*
   *   FILTRY
   */
-  function addFilter($id, $title, $type = 'text', $sql = '', $options = array())
+  public function addFilter(string $id, string $title, string $type = 'text', string $sql = '', array $options = array()): void
   {
     $filter = array();
     $filter['id'] = $id;
@@ -75,29 +92,37 @@ class Section
     $filter['type'] = $type;
     $filter['sql'] = $sql;
     $filter['options'] = $options;
-    $filter['value'] = trim(get_param('f_' . $id));
+    $filter['value'] = trim((string)get_param('f_' . $id));
 
     $this->filters[$id] = $filter;
   }
 
-  function getFilterValue($id)
+  public function getFilterValue(string $id): string
   {
     if (!isset($this->filters[$id])) return '';
     return $this->filters[$id]['value'];
   }
 
-  function hasFilter($id)
+  public function hasFilter(string $id): bool
   {
     return strlen($this->getFilterValue($id)) > 0;
   }
 
-  function setSearch($items, $value)
+  public function setSearch(array $items, ?string $value): void
   {
     $this->search_items = $items;
-    $this->search_value = trim($value);
+    $this->search_value = trim((string)$value);
+    $this->search_fulltext = false;
   }
 
-  function setSortBy($sort, $dir = 'asc')
+  public function setFulltextSearch(array $items, ?string $value): void
+  {
+    $this->search_items = $items;
+    $this->search_value = trim((string)$value);
+    $this->search_fulltext = true;
+  }
+
+  public function setSortBy(string $sort, string $dir = 'asc'): void
   {
     $this->default_sort = $sort;
     $this->default_sort_dir = $dir;
@@ -106,7 +131,7 @@ class Section
   /*
   *   SQL
   */
-  function getWhereArray()
+  public function getWhereArray(): array
   {
     $where = $this->sql_where;
 
@@ -118,37 +143,81 @@ class Section
 
     if ($this->search_value != '' && count($this->search_items))
     {
-      $parts = array();
-      foreach ($this->search_items as $item)
+      if ($this->search_fulltext)
       {
-        $parts[] = $item . " like '%" . $this->search_value . "%'";
+        $tokens = preg_split('/[^\p{L}\p{N}]+/u', $this->search_value, -1, PREG_SPLIT_NO_EMPTY);
+        $conditions = array();
+        $fulltext_tokens = array();
+
+        if ($tokens === false || !count($tokens))
+        {
+          $where[] = '0 = 1';
+        }
+        else
+        {
+          foreach ($tokens as $token)
+          {
+            if (mb_strlen($token, 'UTF-8') >= 3)
+            {
+              $fulltext_tokens[] = '+' . $token . '*';
+            }
+            else
+            {
+              $bind = $this->db->bindParam('search_short', '%' . $token . '%');
+              $short_parts = array();
+              foreach ($this->search_items as $item)
+              {
+                $short_parts[] = $item . ' like :' . $bind;
+              }
+              $conditions[] = '(' . implode(' or ', $short_parts) . ')';
+            }
+          }
+        }
+
+        if (count($fulltext_tokens))
+        {
+          $fields = implode(', ', $this->search_items);
+          $bind = $this->db->bindParam('search_fulltext', implode(' ', $fulltext_tokens));
+          $conditions[] = 'match (' . $fields . ') against (:' . $bind . ' in boolean mode)';
+        }
+
+        if (count($conditions)) $where[] = '(' . implode(' and ', $conditions) . ')';
       }
-      $where[] = '(' . implode(' or ', $parts) . ')';
+      else
+      {
+        $parts = array();
+        foreach ($this->search_items as $item)
+        {
+          $parts[] = $item . " like '%" . $this->search_value . "%'";
+        }
+        $where[] = '(' . implode(' or ', $parts) . ')';
+      }
     }
 
     return $where;
   }
 
-  function getWhere()
+  public function getWhere(): string
   {
     return $this->db->getWhere($this->getWhereArray());
   }
 
-  function getJoin()
+  public function getJoin(): string
   {
     return implode("\n", $this->sql_join);
   }
 
-  function getSelect()
+  public function getSelect(): string
   {
     if (!count($this->select_items)) return '*';
     return implode(', ', $this->select_items);
   }
 
-  function getOrder()
+  public function getOrder(): string
   {
-    $sort = get_param('sort');
-    $dir = strtolower(get_param('dir')) == 'desc' ? 'desc' : 'asc';
+    $sort = get_param('sort', '');
+    $sort = is_string($sort) ? $sort : '';
+    $dir = strtolower((string)get_param('dir', '')) == 'desc' ? 'desc' : 'asc';
 
     if ($sort && isset($this->cols[$sort]) && $this->cols[$sort]['sortable'])
     {
@@ -162,17 +231,18 @@ class Section
     return '';
   }
 
-  function getCount()
+  public function getCount(): int
   {
     $sql = "select count(*) as pocet from " . $this->table . " " . $this->getJoin() . " " . $this->getWhere();
 
     $r = $this->db->queryOneResult($sql);
     if (!$r) return 0;
 
-    return $r['pocet'];
+    return (int)$r['pocet'];
   }
 
-  function getRows($use_paging = true)
+  /** @return array|false */
+  public function getRows(bool $use_paging = true)
   {
     $sql = "select " . $this->getSelect() . "
       from " . $this->table . "
@@ -203,7 +273,7 @@ class Section
   /*
   *   VYPIS
   */
-  function show()
+  public function show(): void
   {
     $this->total = $this->getCount();
     $this->pages = ceil($this->total / $this->limit);
@@ -223,7 +293,7 @@ class Section
     echo $this->showPagination();
   }
 
-  function showFilters()
+  public function showFilters(): string
   {
     $html = '<form method="get" action="index.php" class="filters">';
     $html .= '<input type="hidden" name="url" value="' . h(get_param('url')) . '">';
@@ -261,7 +331,7 @@ class Section
     return $html;
   }
 
-  function getExportLink()
+  public function getExportLink(): string
   {
     $params = $_GET;
     unset($params['url'], $params['page'], $params['sort'], $params['dir']);
@@ -269,7 +339,7 @@ class Section
     return $this->export_url . '&amp;' . h(http_build_query($params));
   }
 
-  function showInfo()
+  public function showInfo(): string
   {
     $html = '<div class="section_info">Nalezeno <b>' . number_format($this->total, 0, ',', ' ') . '</b> ' . $this->item_name;
     if ($this->search_value != '') $html .= ' pro hledaný výraz „<b>' . $this->search_value . '</b>“';
@@ -279,7 +349,7 @@ class Section
     return $html;
   }
 
-  function showTable($rows)
+  public function showTable(array $rows): string
   {
     $html = '<table class="list"><thead><tr>';
 
@@ -316,7 +386,7 @@ class Section
     return $html;
   }
 
-  function formatCell($key, $col, $r)
+  public function formatCell(string $key, array $col, array $r): string
   {
     $field = $key;
     if (strpos($field, '.') !== false)
@@ -330,13 +400,13 @@ class Section
     switch ($col['type'])
     {
       case 'html':
-        return $val;
+        return (string)$val;
       case 'date':
         return format_date($val);
       case 'datetime':
         return format_datetime($val);
       case 'int':
-        return number_format($val, 0, ',', ' ');
+        return number_format((float)$val, 0, ',', ' ');
       case 'area':
         return format_area($val);
       case 'link':
@@ -346,7 +416,7 @@ class Section
     }
   }
 
-  function showPagination()
+  public function showPagination(): string
   {
     if ($this->pages <= 1) return '';
 

@@ -16,17 +16,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST')
 {
   $in = array();
   $in['id'] = $id;
-  $in['title'] = trim(post_param('title'));
-  $in['first_name'] = trim(post_param('first_name'));
-  $in['last_name'] = trim(post_param('last_name'));
-  $in['street'] = trim(post_param('street'));
-  $in['zip'] = str_replace(' ', '', post_param('zip'));
-  $in['city'] = trim(post_param('city'));
-  $in['phone'] = trim(post_param('phone'));
-  $in['email'] = trim(post_param('email'));
-  $in['duedate'] = post_param('duedate');
-  $in['do_not_contact'] = post_param('do_not_contact') ? '1' : '0';
-  $in['note'] = post_param('note');
+  $in['title'] = trim((string)post_param('title', ''));
+  $in['first_name'] = trim((string)post_param('first_name', ''));
+  $in['last_name'] = trim((string)post_param('last_name', ''));
+  $in['street'] = trim((string)post_param('street', ''));
+  $in['zip'] = str_replace(' ', '', (string)post_param('zip', ''));
+  $in['city'] = trim((string)post_param('city', ''));
+  $in['phone'] = trim((string)post_param('phone', ''));
+  $in['email'] = trim((string)post_param('email', ''));
+  $in['duedate'] = post_param('duedate', '');
+  $in['do_not_contact'] = post_param('do_not_contact', '') ? '1' : '0';
+  $in['note'] = post_param('note', '');
 
   if ($in['last_name'] == '') $errors[] = $owner['type'] == 'P' ? 'Vyplňte název firmy.' : 'Vyplňte příjmení.';
   if ($in['email'] != '' && !filter_var($in['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'E-mail nemá platný formát.';

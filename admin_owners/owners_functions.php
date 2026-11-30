@@ -1,6 +1,6 @@
 <?php
 
-function owners_build_section(Section $section = null, $for_export = false)
+function owners_build_section(?Section $section = null, bool $for_export = false): Section
 {
   if (!$section) $section = new Section('owners');
 
@@ -22,21 +22,22 @@ function owners_build_section(Section $section = null, $for_export = false)
     if ($for_export) $section->addSelect('m.name as municipality_name');
   }
 
-  $search = get_param('search');
-  $ico = match('/^\s*(\d{8})\s*$/', $search, 1);
+  $search = get_param('search', '');
+  $search = is_string($search) ? $search : '';
+  $ico = str_match('/^\s*(\d{8})\s*$/', $search, 1);
   if ($ico !== false)
   {
     $section->addSQLWhereString("o.ico = '" . $ico . "'");
     $search = '';
   }
-  $section->setSearch(array('o.last_name', 'o.first_name'), $search);
+  $section->setFulltextSearch(array('o.first_name', 'o.last_name'), $search);
 
   $section->setSortBy("concat(o.last_name, ' ', o.first_name)", 'asc');
 
   return $section;
 }
 
-function owners_list_row($r, $section)
+function owners_list_row(array $r, Section $section): array
 {
   $html = '<a href="index.php?url=owners/detail&amp;id=' . $r['id'] . '">' . h(owner_name($r)) . '</a>';
   if ($r['do_not_contact'] === '1') $html .= ' <span class="badge badge_red">neoslovovat</span>';

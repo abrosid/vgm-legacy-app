@@ -1,0 +1,21 @@
+{
+    "name": "viagem/legacy-app",
+    "description": "Legacy CRM PHP application",
+    "type": "project",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2",
+        "friendsofphp/php-cs-fixer": "^3"
+    },
+    "scripts": {
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "fix": "php-cs-fixer fix --config=.php-cs-fixer.dist.php --allow-risky=yes"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.0"
+        }
+    }
+}
